@@ -56,12 +56,6 @@ var _ = Describe("IE app composer projects", Ordered, func() {
 		})).Error().NotTo(HaveOccurred())
 	})
 
-	It("rejects latest image references in projects", func(ctx context.Context) {
-		defer grab.Log(GinkgoWriter, slog.LevelDebug)()
-		p := Successful(LoadComposerProject(ctx, "testdata/composer/latest", nil))
-		Expect(p.Images()).Error().To(MatchError(MatchRegexp(`service .* attempts to use latest`)))
-	})
-
 	It("accepts a pinned latest image references in projects", func(ctx context.Context) {
 		defer grab.Log(GinkgoWriter, slog.LevelDebug)()
 		p := Successful(LoadComposerProject(ctx, "testdata/composer/latestpinned", nil))
@@ -137,6 +131,27 @@ var _ = Describe("IE app composer projects", Ordered, func() {
 		It("reports reading problems", func(ctx context.Context) {
 			Expect(NewComposerProject(ctx, "/", "docker-compose.yml", nil)).Error().To(HaveOccurred())
 			Expect(NewComposerProject(ctx, ".", "composer_test.go", nil)).Error().To(HaveOccurred())
+		})
+
+	})
+
+	It("does not resolve paths", func(ctx context.Context) {
+		p := Successful(NewComposerProject(ctx, "testdata/composer/relative-mount", "docker-compose.yaml", nil))
+		Expect(Successful(p.project.GetService("foo")).Volumes).To(ConsistOf(
+			HaveField("Source", "./cfg-data/")))
+	})
+
+	Context("Industrial Edge specifics", func() {
+
+		It("rejects latest image references in projects", func(ctx context.Context) {
+			defer grab.Log(GinkgoWriter, slog.LevelDebug)()
+			p := Successful(LoadComposerProject(ctx, "testdata/composer/latest", nil))
+			Expect(p.Images()).Error().To(MatchError(MatchRegexp(`service .* attempts to use latest`)))
+		})
+
+		It("rejects absolute paths in bind mounts", func(ctx context.Context) {
+			Expect(LoadComposerProject(ctx, "testdata/composer/abs-mount", nil)).Error().To(
+				MatchError(ContainSubstring("service \"foo\" has invalid bind mount source \"/run/docker.sock\"")))
 		})
 
 	})

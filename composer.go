@@ -86,6 +86,7 @@ func NewComposerProject(ctx context.Context, workingDir, name string, envvars ma
 	composeyaml, err := loader.LoadModelWithContext(ctx,
 		*details,
 		func(opts *loader.Options) {
+			opts.ResolvePaths = false
 			opts.SetProjectName(reponame, false)
 			opts.SkipInterpolation = len(envvars) == 0
 		})
@@ -113,8 +114,27 @@ func NewComposerProject(ctx context.Context, workingDir, name string, envvars ma
 	if err := p.checkServiceMemlimits(); err != nil {
 		return nil, err
 	}
+	if err := p.checkRelativeBindmounts(); err != nil {
+		return nil, err
+	}
 
 	return p, nil
+}
+
+// checkRelativeBindmounts checks that all bind mounts are relative only, as the
+// Industrial Edge runtime enforces.
+func (p *ComposerProject) checkRelativeBindmounts() error {
+	for _, service := range p.project.Services {
+		for _, vol := range service.Volumes {
+			switch vol.Type {
+			case types.VolumeTypeBind:
+				if filepath.IsAbs(vol.Source) {
+					return fmt.Errorf("service %q has invalid bind mount source %q", service.Name, vol.Source)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // checkServiceMemlimits checks that all services declare memory limits
