@@ -1,0 +1,7 @@
+services:
+    foo:
+        image: "busybox:earliest"
+        mem_limit: 640k
+        volumes:
+            # Industrial Edge allows relative paths only
+            - /run/docker.sock:/dock.sock
