@@ -26,13 +26,6 @@
             "race": true,
             "verbose": true,
             "html": true
-        },
-        "ghcr.io/thediveo/devcontainer-features/local-pkgsite:1": {
-            "port": "16094"
-        },
-        "ghcr.io/devcontainers/features/docker-in-docker:3": {
-            "version": "latest",
-            "moby": false // go for the upstream Docker-CE
         }
     },
     "remoteEnv": {
