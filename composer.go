@@ -83,6 +83,8 @@ func NewComposerProject(ctx context.Context, workingDir, name string, envvars ma
 	if reponame == "" || reponame == "." || reponame == string(filepath.Separator) {
 		return nil, fmt.Errorf("invalid repo name-less working dir %q", workingDir)
 	}
+	// Now load the project file(s), this gives us a fully loaded configuration
+	// in form of a (canonical) YAML dictionary.
 	composeyaml, err := loader.LoadModelWithContext(ctx,
 		*details,
 		func(opts *loader.Options) {
@@ -93,6 +95,9 @@ func NewComposerProject(ctx context.Context, workingDir, name string, envvars ma
 	if err != nil {
 		return nil, fmt.Errorf("cannot load composer project model, reason: %w", err)
 	}
+	// Now turn the canonical YAML dictionary into the project Go types data
+	// model. This allows us to reason over the project data model with much
+	// more ease compared to hunting through forrests of YAML dicts.
 	lopts := loader.ToOptions(details, nil)
 	lopts.SetProjectName(composeyaml["name"].(string), true)
 	project, err := loader.ModelToProject(
@@ -103,6 +108,8 @@ func NewComposerProject(ctx context.Context, workingDir, name string, envvars ma
 	if err != nil {
 		return nil, fmt.Errorf("cannot load composer project, reason: %w", err)
 	}
+	cleanupComposeYAML(composeyaml)
+
 	p := &ComposerProject{
 		composeyaml: composeyaml,
 		project:     project,
@@ -119,6 +126,28 @@ func NewComposerProject(ctx context.Context, workingDir, name string, envvars ma
 	}
 
 	return p, nil
+}
+
+// ouch: the composer Go SDK has added attributes to the YAML dict which
+// aren't part of the composer spec for what is probably to help with the
+// mapping onto the project data model. Unfortunately, this trips up the
+// next compose consumer that validates to the spec. Yuck.
+//
+// This modifies the passed YAML dict.
+func cleanupComposeYAML(model map[string]any) {
+	for _, section := range []string{"services", "jobs"} {
+		entries, ok := model[section].(map[string]any)
+		if !ok {
+			continue
+		}
+		for _, entry := range entries {
+			config, ok := entry.(map[string]any)
+			if !ok {
+				continue
+			}
+			delete(config, "name")
+		}
+	}
 }
 
 // checkRelativeBindmounts checks that all bind mounts are relative only, as the
