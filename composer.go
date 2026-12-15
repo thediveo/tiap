@@ -188,6 +188,9 @@ func (p *ComposerProject) checkProjectName(reponame string) error {
 	return nil
 }
 
+// Project returns the composer SDK's representation of this composer project.
+func (p *ComposerProject) Project() *types.Project { return p.project }
+
 // ServiceImages maps service names in Docker composer projects to their image
 // references.
 type ServiceImages map[string]string

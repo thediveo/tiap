@@ -43,6 +43,7 @@ type App struct {
 	tmpDir     string
 	repo       string
 	project    *ComposerProject
+	nginx      NginxConfig
 }
 
 // DefaultIEAppArch is the denormalized platform architecture name of the
@@ -100,14 +101,23 @@ func NewApp(ctx context.Context, templatePath string, envvars map[string]string)
 	if err != nil {
 		return nil, err
 	}
+	// Also load the reverse proxy configuration, if any.
+	nginx, err := LoadNginxConfig(filepath.Join(tmpDir, reponame))
+	if err != nil {
+		return nil, err
+	}
 
 	a = &App{
 		sourcePath: templatePath,
 		tmpDir:     tmpDir,
 		repo:       reponame,
 		project:    project,
+		nginx:      nginx,
 	}
-	return
+	if err := a.Validate(); err != nil {
+		return nil, err
+	}
+	return a, nil
 }
 
 // Done removes all temporary work files.
@@ -122,6 +132,11 @@ func (a *App) Done() {
 		}
 		a.tmpDir = ""
 	}
+}
+
+// Validate checks application-level configuration consistency.
+func (a *App) Validate() error {
+	return a.nginx.Validate(a.project.Project())
 }
 
 // SetDetails sets the semver (“versionNumber”, oh well) of this release, notes

@@ -1,0 +1,9 @@
+{
+  "frontend": [
+    {
+      "name": "my-app",
+      "protocol": "HTTP",
+      "port": "8080"
+    }
+  ]
+}
