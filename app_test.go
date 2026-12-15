@@ -126,6 +126,37 @@ var _ = Describe("IE app building", func() {
 
 	})
 
+	Context("nginx reverse proxy configuration", func() {
+
+		BeforeEach(func() {
+			DeferCleanup(slog.SetDefault, slog.Default())
+			slog.SetDefault(slog.New(slog.NewTextHandler(GinkgoWriter, &slog.HandlerOptions{})))
+		})
+
+		It("accepts NGINX references to existing Compose services", func(ctx context.Context) {
+			a := Successful(NewApp(ctx, "testdata/app-nginx-valid", nil))
+			DeferCleanup(a.Done)
+		})
+
+		It("rejects NGINX references to services missing from Compose", func(ctx context.Context) {
+			_, err := NewApp(ctx, "testdata/app-nginx-missing-service", nil)
+			Expect(err).To(MatchError(ContainSubstring(
+				"nginx configuration references unknown compose services: missing-service",
+			)))
+		})
+
+		It("accepts applications without nginx.json", func(ctx context.Context) {
+			a := Successful(NewApp(ctx, "testdata/app-nginx-no-config", nil))
+			DeferCleanup(a.Done)
+		})
+
+		It("rejects malformed nginx.json", func(ctx context.Context) {
+			_, err := NewApp(ctx, "testdata/app-nginx-invalid-json", nil)
+			Expect(err).To(MatchError(ContainSubstring("parsing")))
+		})
+
+	})
+
 	When("packaging", func() {
 
 		It("reports error when digests cannot be stored", func() {

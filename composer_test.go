@@ -20,6 +20,8 @@ import (
 	"log/slog"
 	"os"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/thediveo/tiap/test/grab"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -139,6 +141,33 @@ var _ = Describe("IE app composer projects", Ordered, func() {
 		p := Successful(NewComposerProject(ctx, "testdata/composer/relative-mount", "docker-compose.yaml", nil))
 		Expect(Successful(p.project.GetService("foo")).Volumes).To(ConsistOf(
 			HaveField("Source", "./cfg-data/")))
+	})
+
+	It("does not serialize internal service names", func(ctx context.Context) {
+		p := Successful(NewComposerProject(
+			ctx,
+			"testdata/composer/hellorld",
+			"docker-compose.yml",
+			composerVars,
+		))
+
+		var buff bytes.Buffer
+		Expect(p.Save(&buff)).To(Succeed())
+
+		var model map[string]any
+		Expect(yaml.Unmarshal(buff.Bytes(), &model)).To(Succeed())
+
+		services := model["services"].(map[string]any)
+
+		for serviceName, service := range services {
+			serviceConfig := service.(map[string]any)
+
+			Expect(serviceConfig).NotTo(
+				HaveKey("name"),
+				"service %q must not contain an injected name attribute",
+				serviceName,
+			)
+		}
 	})
 
 	Context("Industrial Edge specifics", func() {

@@ -1,0 +1,5 @@
+services:
+  frontend:
+    image: nginx:latest
+    mem_limit: 1M
+    
